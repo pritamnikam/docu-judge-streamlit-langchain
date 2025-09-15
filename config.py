@@ -1,65 +1,38 @@
-import os
-from typing import Dict, Any, Optional
-from dotenv import load_dotenv
 from enum import Enum
-
-# Load environment variables
-load_dotenv()
+from pydantic import BaseModel, Field
+from typing import Optional
 
 class LLMProvider(str, Enum):
+    """Supported LLM providers."""
     OPENAI = "openai"
     GROQ = "groq"
+    BEDROCK = "bedrock"
 
-class Config:
-    def __init__(self):
-        self.llm_provider = os.getenv("LLM_PROVIDER", "openai").lower()
-        self.llm_model = os.getenv("LLM_MODEL", "gpt-4")
-        self.temperature = float(os.getenv("LLM_TEMPERATURE", 0.3))
-        self.max_tokens = int(os.getenv("MAX_TOKENS", 2000))
-        
-        # Provider-specific API keys
-        self.openai_api_key = os.getenv("OPENAI_API_KEY")
-        self.groq_api_key = os.getenv("GROQ_API_KEY")
-        
-        self._validate()
-    
-    def _validate(self):
-        """Validate the configuration."""
-        if self.llm_provider not in [p.value for p in LLMProvider]:
-            raise ValueError(f"Unsupported LLM provider: {self.llm_provider}")
-        
-        if self.llm_provider == LLMProvider.OPENAI and not self.openai_api_key:
-            raise ValueError("OpenAI API key is required when using OpenAI provider")
-            
-        if self.llm_provider == LLMProvider.GROQ and not self.groq_api_key:
-            raise ValueError("Groq API key is required when using Groq provider")
-        
-        if not 0.0 <= self.temperature <= 1.0:
-            raise ValueError("Temperature must be between 0.0 and 1.0")
-        
-        if self.max_tokens <= 0:
-            raise ValueError("Max tokens must be greater than 0")
-    
-    def get_llm_config(self) -> Dict[str, Any]:
-        """Get the configuration for the selected LLM provider."""
-        base_config = {
-            "model": self.llm_model,
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
-        }
-        
-        if self.llm_provider == LLMProvider.OPENAI:
-            return {
-                **base_config,
-                "api_key": self.openai_api_key,
-            }
-        elif self.llm_provider == LLMProvider.GROQ:
-            return {
-                **base_config,
-                "api_key": self.groq_api_key,
-            }
-        
-        raise ValueError(f"Unsupported LLM provider: {self.llm_provider}")
+class EvaluationMode(str, Enum):
+    """Evaluation modes for document evaluation."""
+    COMPARISON = "comparison"
+    DIRECT = "direct"
 
-# Global config instance
+class Config(BaseModel):
+    """Configuration for the LLM Judge application."""
+    # LLM Configuration
+    llm_provider: LLMProvider = Field(default=LLMProvider.OPENAI, description="The LLM provider to use")
+    llm_model: str = Field(default="gpt-4", description="The model to use for evaluation")
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0, description="Sampling temperature")
+    max_tokens: int = Field(default=2000, ge=1, description="Maximum number of tokens to generate")
+    
+    # Generation parameters
+    top_p: float = Field(default=0.9, ge=0.0, le=1.0, description="Nucleus sampling parameter")
+    top_k: int = Field(default=50, ge=0, description="Top-k sampling parameter")
+    frequency_penalty: float = Field(default=0.0, ge=-2.0, le=2.0, description="Frequency penalty")
+    presence_penalty: float = Field(default=0.0, ge=-2.0, le=2.0, description="Presence penalty")
+    
+    # Application settings
+    evaluation_mode: EvaluationMode = Field(
+        default=EvaluationMode.DIRECT, 
+        description="Evaluation mode (comparison or direct)"
+    )
+    debug: bool = Field(default=False, description="Enable debug mode")
+
+# Create a global config instance
 config = Config()

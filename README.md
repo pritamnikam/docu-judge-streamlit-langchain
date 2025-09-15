@@ -1,167 +1,160 @@
-# DocuJudge - AI-Powered Document Evaluation
+# LLM Judge - Document Evaluation Tool
 
-DocuJudge is a Streamlit-based web application that uses large language models (LLMs) to evaluate documents against a golden standard. It provides a user-friendly interface for comparing multiple documents and generating detailed evaluation reports.
+A Streamlit-based application for evaluating documents using various Large Language Models (LLMs) including OpenAI, Groq, and AWS Bedrock.
+
+![LLM Judge Screenshot](https://via.placeholder.com/800x500.png?text=LLM+Judge+Screenshot)
 
 ## Features
 
-- **Multiple LLM Provider Support**: Choose between OpenAI and Groq LLM providers
-- **Multiple Model Selection**: Various models available based on the selected provider
-- **Batch Processing**: Evaluate multiple documents at once
-- **Detailed Reports**: Get verdicts, confidence scores, and explanations for each document
-- **Export Results**: Download evaluation results as CSV
-- **Docker Support**: Easy deployment with Docker and Docker Compose
-- **CI/CD Ready**: GitHub Actions workflows for testing and deployment
-- **Type Checking**: Full type hints and mypy support
-- **Code Quality**: Pre-configured with Black, Pylint, and other quality tools
+- **Multiple LLM Providers**: Choose between OpenAI, Groq, or AWS Bedrock
+- **Evaluation Modes**:
+  - **Direct Evaluation**: Evaluate a document on its own merits
+  - **Comparison**: Compare a document against a golden standard
+- **Configurable Parameters**:
+  - Temperature
+  - Max tokens
+  - Top-p sampling
+  - Frequency penalty
+  - Presence penalty
+- **Detailed Results**:
+  - Verdict (Pass/Fail/Needs Improvement)
+  - Confidence score
+  - Detailed explanation
+  - Evaluation metrics
 
-## Quick Start
-
-### Prerequisites
+## Prerequisites
 
 - Python 3.8+
-- [Poetry](https://python-poetry.org/) (recommended) or pip
-- API keys for your chosen LLM provider (OpenAI or Groq)
+- pip (Python package manager)
+- API keys for the LLM providers you want to use
 
-### Installation
+## Installation
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/docu-judge.git
-   cd docu-judge
+   git clone https://github.com/yourusername/llm-judge-streamlit.git
+   cd llm-judge-streamlit
    ```
 
-2. Install dependencies:
+2. Create a virtual environment (recommended):
    ```bash
-   # Using Poetry (recommended)
-   poetry install
-   
-   # Or using pip
+   python -m venv venv
+   source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+   ```
+
+3. Install the required packages:
+   ```bash
    pip install -r requirements.txt
    ```
 
-3. Create a `.env` file:
-   ```bash
-   cp .env.example .env
-   ```
-   Then edit `.env` and add your API keys.
-
-### Running Locally
-
-```bash
-# Using Poetry
-poetry run streamlit run app.py
-
-# Or using pip
-streamlit run app.py
-```
-
-### Using Docker
-
-```bash
-# Build the Docker image
-docker build -t docu-judge .
-
-# Run the container
-docker run -p 8501:8501 --env-file .env docu-judge
-
-# Or use Docker Compose
-docker-compose up --build
-```
-
-## Development
-
-### Setting Up Development Environment
-
-1. Install development dependencies:
-   ```bash
-   poetry install --with dev
-   # or
-   pip install -r requirements-dev.txt
+4. Create a `.env` file in the root directory with your API keys:
+   ```env
+   # Required for OpenAI
+   OPENAI_API_KEY=your_openai_api_key
+   
+   # Required for Groq
+   GROQ_API_KEY=your_groq_api_key
+   
+   # Required for AWS Bedrock
+   AWS_ACCESS_KEY_ID=your_aws_access_key_id
+   AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key
+   AWS_DEFAULT_REGION=your_aws_region
+   
+   # Optional: Debug mode (True/False)
+   DEBUG=False
+   LOG_LEVEL=INFO
    ```
 
-2. Install pre-commit hooks:
+## Usage
+
+1. Start the Streamlit application:
    ```bash
-   pre-commit install
+   streamlit run app/main.py
    ```
 
-### Running Tests
+2. Open your web browser and navigate to `http://localhost:8501`
 
-```bash
-# Run all tests
-pytest
+3. Configure the settings in the sidebar:
+   - Select your LLM provider and model
+   - Choose the evaluation mode
+   - Adjust advanced parameters if needed
 
-# Run with coverage report
-pytest --cov=./ --cov-report=html
+4. Upload your document (and golden standard if using comparison mode)
 
-# Run specific test file
-pytest tests/test_llm_service.py -v
+5. Click the "Evaluate Document" button to start the evaluation
+
+6. View the results, including the verdict, confidence score, and detailed explanation
+
+## Project Structure
+
+```
+llm-judge-streamlit/
+├── app/
+│   ├── __init__.py
+│   ├── config.py          # Application configuration
+│   ├── main.py            # Main application entry point
+│   ├── services/          # Business logic
+│   │   ├── __init__.py
+│   │   ├── evaluation.py  # Evaluation service
+│   │   └── llm/           # LLM clients
+│   │       ├── __init__.py
+│   │       ├── base.py    # Base LLM client
+│   │       ├── openai_client.py
+│   │       ├── groq_client.py
+│   │       ├── bedrock_client.py
+│   │       └── factory.py # Client factory
+│   └── ui/                # User interface components
+│       ├── __init__.py
+│       └── components/
+│           ├── __init__.py
+│           ├── sidebar.py # Sidebar components
+│           └── results.py # Results display components
+├── tests/                 # Unit and integration tests
+├── .env.example          # Example environment variables
+├── .gitignore
+├── requirements.txt      # Python dependencies
+└── README.md            # This file
 ```
 
-### Code Quality
+## Supported Models
 
-```bash
-# Format code with Black
-black .
+### OpenAI
+- gpt-4-turbo-preview (default)
+- gpt-4
+- gpt-3.5-turbo
 
-# Run linter
-pylint app.py config.py llm_service.py tests/
+### Groq
+- mixtral-8x7b-32768 (default)
+- llama2-70b-4096
 
-# Run type checking
-mypy .
-```
+### AWS Bedrock
+- anthropic.claude-v2 (default)
+- anthropic.claude-instant-v1
+- amazon.titan-text-express-v1
 
-## LLM Configuration
+## Configuration
 
-DocuJudge supports multiple LLM providers. Configure your preferred provider in the `.env` file:
+You can customize the application by modifying the following environment variables in your `.env` file:
 
-```ini
-# For OpenAI
-OPENAI_API_KEY=your_openai_api_key
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `OPENAI_API_KEY` | Your OpenAI API key | - |
+| `GROQ_API_KEY` | Your Groq API key | - |
+| `AWS_ACCESS_KEY_ID` | Your AWS access key ID | - |
+| `AWS_SECRET_ACCESS_KEY` | Your AWS secret access key | - |
+| `AWS_DEFAULT_REGION` | AWS region for Bedrock | us-east-1 |
+| `DEBUG` | Enable debug mode | False |
+| `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL) | INFO |
 
-# For Groq
-GROQ_API_KEY=your_groq_api_key
+## Contributing
 
-# LLM Configuration
-LLM_PROVIDER=openai  # or 'groq'
-LLM_MODEL=gpt-4  # or other supported models
-LLM_TEMPERATURE=0.3
-MAX_TOKENS=1000
-```
+Contributions are welcome! Please follow these steps:
 
-## Example Usage
-
-1. **Upload Documents**:
-   - Upload a Golden Standard document (your reference)
-   - Upload one or more documents to evaluate
-
-2. **Configure Settings** (optional):
-   - Select LLM provider and model
-   - Adjust temperature and max tokens as needed
-
-3. **Evaluate**:
-   - Click "Evaluate Documents" to start the analysis
-   - View results in the table
-   - Download results as CSV if needed
-
-## Deployment
-
-### Streamlit Cloud
-
-1. Fork this repository
-2. Go to [Streamlit Cloud](https://share.streamlit.io/)
-3. Click "New app" and connect your repository
-4. Set the following secrets in Streamlit Cloud:
-   - `OPENAI_API_KEY`
-   - `GROQ_API_KEY` (if using Groq)
-
-### Other Cloud Providers
-
-DocuJudge can be deployed to any cloud provider that supports Python applications or containers, such as:
-- AWS Elastic Beanstalk
-- Google Cloud Run
-- Azure App Service
-- Heroku
-- Railway.app
+1. Fork the repository
+2. Create a new branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
 ## License
 
@@ -169,7 +162,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Acknowledgments
 
-- Built with [Streamlit](https://streamlit.io/)
-- Powered by [LangChain](https://python.langchain.com/)
-- LLM Providers: [OpenAI](https://openai.com/) and [Groq](https://groq.com/)
-- Icons by [Feather Icons](https://feathericons.com/)
+- [Streamlit](https://streamlit.io/) for the awesome web framework
+- [OpenAI](https://openai.com/), [Groq](https://groq.com/), and [AWS Bedrock](https://aws.amazon.com/bedrock/) for their LLM services
+- [Pydantic](https://pydantic-docs.helpmanual.io/) for data validation and settings management
+
+## Support
+
+For support, please open an issue in the GitHub repository or contact the maintainers.
