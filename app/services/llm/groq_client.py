@@ -73,83 +73,128 @@ class GroqClient(BaseLLMClient):
             EvaluationResult containing the evaluation results
         """
         try:
-            # Prepare the prompt based on evaluation mode
+            # Log the input for debugging
+            logger.debug(f"Document content (first 200 chars): {str(document)[:200]}...")
+            if golden_standard:
+                logger.debug(f"Golden standard content (first 200 chars): {str(golden_standard)[:200]}...")
+            
+            # Prepare the prompt using base class methods
             if evaluation_mode == "comparison" and golden_standard:
                 prompt = self._create_comparison_prompt(document, golden_standard)
             else:
                 prompt = self._create_direct_prompt(document)
+                
+            logger.debug(f"Generated prompt (first 300 chars): {prompt[:300]}...")
             
             # Generate the evaluation
             response = await self.generate(prompt, **kwargs)
+            logger.debug(f"Raw response: {response}")
             
             # Parse the response
             try:
-                # Try to parse as JSON
-                result = json.loads(response)
+                # Clean the response to handle any markdown code blocks
+                clean_response = response.strip()
+                if '```json' in clean_response:
+                    clean_response = clean_response.split('```json')[1].split('```')[0].strip()
+                elif '```' in clean_response:
+                    clean_response = clean_response.split('```')[1].split('```')[0].strip()
+                
+                # Parse the JSON response
+                result = json.loads(clean_response)
                 return EvaluationResult(
-                    verdict=result.get("verdict", "unknown"),
+                    success=True,
+                    verdict=result.get("verdict", "unknown").lower(),
                     confidence=float(result.get("confidence", 0.0)),
                     explanation=result.get("explanation", "No explanation provided"),
                     metrics={
                         "provider": "groq",
                         "model": self.model,
                         "evaluation_mode": evaluation_mode,
+                        "temperature": self.temperature,
+                        "max_tokens": self.max_tokens,
+                        "top_p": self.top_p,
+                        "frequency_penalty": self.frequency_penalty,
+                        "presence_penalty": self.presence_penalty,
                     }
                 )
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as e:
+                logger.error(f"Failed to parse JSON response: {e}")
+                logger.error(f"Response was: {response}")
                 # If JSON parsing fails, try to extract information from text
                 return self._parse_text_response(response, evaluation_mode)
                 
         except Exception as e:
-            logger.exception("Error evaluating document with Groq")
+            logger.error(f"Error in evaluate_document: {str(e)}", exc_info=True)
             return EvaluationResult(
                 success=False,
-                error=str(e),
-                verdict="Error",
+                verdict="error",
+                confidence=0.0,
                 explanation=f"An error occurred during evaluation: {str(e)}",
-                metrics={
-                    "provider": "groq",
-                    "model": self.model,
-                    "evaluation_mode": evaluation_mode,
-                }
+                error=str(e)
             )
     
     def _create_direct_prompt(self, document: str) -> str:
         """Create a prompt for direct document evaluation."""
         return f"""
         You are an expert document evaluator. Please evaluate the following document 
-        and provide a verdict, confidence score, and detailed explanation.
+        and provide a detailed assessment including a verdict, confidence score, 
+        and a clear explanation of your evaluation.
         
-        Document:
+        IMPORTANT: The document content is provided directly below. Please do not 
+        attempt to access any external files or resources.
+        
+        --- DOCUMENT CONTENT ---
         {document}
+        -----------------------
         
         Please provide your evaluation in the following JSON format:
         {{
             "verdict": "pass/fail/needs_improvement",
             "confidence": 0.0-1.0,
-            "explanation": "Detailed explanation of your evaluation"
+            "explanation": "A detailed explanation of your evaluation. For 'fail' or 'needs_improvement' verdicts, please include specific issues found and suggestions for improvement."
         }}
+        
+        Important guidelines:
+        - The content above is the actual text to be evaluated, not a file path
+        - Be specific and detailed in your explanation
+        - For 'fail' verdicts, list all issues found
+        - For 'needs_improvement', provide clear suggestions
+        - If the document is empty or cannot be evaluated, provide a clear explanation
+        - Maintain a professional and constructive tone
         """
     
     def _create_comparison_prompt(self, document: str, golden_standard: str) -> str:
         """Create a prompt for document comparison."""
         return f"""
         You are an expert document evaluator. Please compare the following document 
-        with the provided golden standard and provide a verdict, confidence score, 
-        and detailed explanation of the comparison.
+        with the provided golden standard and provide a comprehensive evaluation.
         
-        Document to evaluate:
+        --- DOCUMENT TO EVALUATE ---
         {document}
+        ----------------------------
         
-        Golden Standard:
+        --- GOLDEN STANDARD CONTENT ---
         {golden_standard}
+        --------------------------------
         
         Please provide your evaluation in the following JSON format:
         {{
             "verdict": "pass/fail/needs_improvement",
             "confidence": 0.0-1.0,
-            "explanation": "Detailed explanation of your evaluation"
+            "explanation": "A detailed comparison of the document against the golden standard. Highlight specific matches, discrepancies, and areas needing improvement. For 'fail' or 'needs_improvement' verdicts, provide specific examples from both documents."
         }}
+        
+        Evaluation criteria:
+        1. Content accuracy and completeness
+        2. Adherence to the golden standard format and structure
+        3. Clarity and coherence
+        4. Any missing or incorrect information
+        
+        Important notes:
+        - The content above is the actual text to be evaluated, not a file path
+        - Focus on comparing the content of both documents
+        - Be specific in your analysis and provide actionable feedback
+        - If the document is empty or cannot be evaluated, provide a clear explanation
         """
     
     def _parse_text_response(self, text: str, evaluation_mode: str) -> EvaluationResult:

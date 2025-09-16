@@ -124,6 +124,9 @@ def display_evaluation_metrics(metrics: Dict[str, Any]) -> None:
                     value = value.capitalize()
                 elif key == "llm_provider":
                     value = value.upper()
+                elif key == "model":
+                    # Ensure we're showing the exact model name from metrics
+                    value = str(metrics["model"])
                 
                 st.markdown(f"**{label}**  {value}")
     

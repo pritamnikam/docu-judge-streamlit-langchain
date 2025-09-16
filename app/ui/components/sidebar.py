@@ -82,32 +82,11 @@ def display_evaluation_settings():
     # Update session state
     st.session_state.evaluation_mode = EvaluationMode(evaluation_mode)
     
-    # Golden standard upload if in comparison mode
-    golden_standard_text = None
-    if evaluation_mode == "comparison":
-        # Use a session state key to maintain the uploaded file
-        if 'golden_standard_uploader_key' not in st.session_state:
-            st.session_state.golden_standard_uploader_key = f"golden_standard_uploader_{len(st.session_state)}"
-            
-        golden_standard_file = st.file_uploader(
-            "Upload Golden Standard",
-            type=settings.ALLOWED_EXTENSIONS,
-            key=st.session_state.golden_standard_uploader_key,
-            help="Upload the golden standard document for comparison"
-        )
-        
-        if golden_standard_file is not None:
-            try:
-                golden_standard_text = golden_standard_file.read().decode("utf-8")
-                st.session_state.golden_standard_text = golden_standard_text
-            except Exception as e:
-                st.error(f"Error reading golden standard file: {e}")
-    else:
-        # Clear golden standard text when not in comparison mode
-        if "golden_standard_text" in st.session_state:
-            del st.session_state.golden_standard_text
+    # Golden standard text is now handled in main.py
+    if evaluation_mode != "comparison" and "golden_standard_text" in st.session_state:
+        del st.session_state.golden_standard_text
     
-    return evaluation_mode, st.session_state.get("golden_standard_text")
+    return evaluation_mode, None
 
 def display_advanced_settings():
     """Display advanced settings in an expander."""
@@ -186,7 +165,7 @@ def display_sidebar():
     provider = display_provider_settings()
     
     # Display evaluation settings
-    evaluation_mode, golden_standard_text = display_evaluation_settings()
+    evaluation_mode, _ = display_evaluation_settings()
     
     # Display advanced settings
     llm_settings = display_advanced_settings()
@@ -204,6 +183,5 @@ def display_sidebar():
     return {
         "provider": provider,
         "evaluation_mode": evaluation_mode,
-        "golden_standard_text": golden_standard_text,
         "llm_settings": llm_settings
     }

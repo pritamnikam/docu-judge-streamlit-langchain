@@ -102,3 +102,57 @@ class BaseLLMClient(ABC):
             "presence_penalty": self.presence_penalty,
             **self.kwargs
         }
+    
+    def _create_direct_prompt(self, document: str) -> str:
+        """Create a prompt for direct document evaluation."""
+        return f"""
+        You are an expert document evaluator. Your task is to evaluate the following document content 
+        (provided directly below, not as a file reference):
+        
+        --- BEGIN DOCUMENT CONTENT ---
+        {document}
+        --- END DOCUMENT CONTENT ---
+        
+        Please provide your evaluation in the following JSON format:
+        {{
+            "verdict": "pass/fail/needs_improvement",
+            "confidence": 0.0-1.0,
+            "explanation": "Your detailed evaluation here..."
+        }}
+        
+        Important instructions:
+        1. The content above is the complete document to evaluate - it is not a file path or reference
+        2. If the content appears to be truncated, evaluate what is provided
+        3. For 'fail' or 'needs_improvement' verdicts, be specific about the issues found
+        4. Provide actionable suggestions for improvement when appropriate
+        """
+    
+    def _create_comparison_prompt(self, document: str, golden_standard: str) -> str:
+        """Create a prompt for document comparison."""
+        return f"""
+        You are an expert document evaluator. Your task is to compare the following two documents:
+        
+        1. DOCUMENT TO EVALUATE (provided directly below):
+        --- BEGIN DOCUMENT ---
+        {document}
+        --- END DOCUMENT ---
+        
+        2. GOLDEN STANDARD (provided directly below):
+        --- BEGIN GOLDEN STANDARD ---
+        {golden_standard}
+        --- END GOLDEN STANDARD ---
+        
+        Please provide your evaluation in the following JSON format:
+        {{
+            "verdict": "pass/fail/needs_improvement",
+            "confidence": 0.0-1.0,
+            "explanation": "Your detailed comparison here..."
+        }}
+        
+        Important instructions:
+        1. Both documents are provided in full above - they are not file references
+        2. Focus on comparing the actual content of both documents
+        3. Be specific about any differences, missing information, or areas needing improvement
+        4. Provide actionable feedback for any issues found
+        5. If a document appears incomplete, evaluate what is available
+        """

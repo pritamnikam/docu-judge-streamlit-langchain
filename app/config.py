@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # Application settings
     APP_NAME: str = "LLM Judge"
     DEBUG: bool = False
-    LOG_LEVEL: str = "INFO"
+    LOG_LEVEL: str = "DEBUG"
     
     # File upload settings
     UPLOAD_FOLDER: str = os.path.join(

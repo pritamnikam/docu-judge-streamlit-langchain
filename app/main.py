@@ -51,14 +51,53 @@ def read_uploaded_file(uploaded_file) -> str:
         # For text files
         if uploaded_file.type.startswith('text/'):
             return uploaded_file.read().decode('utf-8')
-        # For PDFs, DOCs, etc. (placeholder - would need appropriate libraries)
-        else:
-            # In a real app, you'd use a library like PyPDF2, python-docx, etc.
-            # For now, we'll just return a placeholder
-            return f"[Content from {uploaded_file.name} - file type processing not implemented]"
+        # For PDFs
+        elif uploaded_file.type == 'application/pdf':
+            try:
+                import PyPDF2
+                from io import BytesIO
+                
+                pdf_reader = PyPDF2.PdfReader(BytesIO(uploaded_file.getvalue()))
+                text = ""
+                for page in pdf_reader.pages:
+                    text += page.extract_text() + "\n"
+                return text.strip()
+            except ImportError:
+                logger.warning("PyPDF2 not installed. Install with: pip install PyPDF2")
+        # For Word documents
+        elif uploaded_file.type in ['application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                                  'application/msword']:
+            try:
+                from docx import Document
+                from io import BytesIO
+                
+                doc = Document(BytesIO(uploaded_file.getvalue()))
+                return "\n".join([para.text for para in doc.paragraphs])
+            except ImportError:
+                logger.warning("python-docx not installed. Install with: pip install python-docx")
+        
+        # If we get here, either the file type isn't supported or required libraries aren't installed
+        file_ext = Path(uploaded_file.name).suffix.lower()
+        supported_formats = {
+            '.txt': 'text/plain',
+            '.md': 'text/markdown',
+            '.pdf': 'application/pdf',
+            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            '.doc': 'application/msword'
+        }
+        
+        # Read as plain text as a fallback
+        try:
+            return uploaded_file.read().decode('utf-8', errors='replace')
+        except:
+            pass
+            
+        return f"[Error: Could not process {uploaded_file.name}. " \
+               f"Supported formats: {', '.join(supported_formats.keys())}. " \
+               f"Required packages: PyPDF2 for PDFs, python-docx for Word documents]"
     except Exception as e:
-        logger.error(f"Error reading file: {e}")
-        raise Exception(f"Could not read file: {e}")
+        logger.error(f"Error reading file {uploaded_file.name}: {e}", exc_info=True)
+        raise Exception(f"Could not read file {uploaded_file.name}: {e}")
 
 # Main app
 def main():
@@ -122,6 +161,10 @@ def main():
                 try:
                     # Call the evaluation function
                     llm_settings = sidebar_data["llm_settings"].copy()
+                    # Ensure we're using the correct model from the selected provider
+                    provider = llm_settings.get('provider', settings.LLM_PROVIDER)
+                    model = llm_settings.get('model', getattr(settings, f"{provider.upper()}_MODEL"))
+                    llm_settings['model'] = model
                     # Remove evaluation_mode from llm_settings to prevent duplicate parameter
                     llm_settings.pop('evaluation_mode', None)
                     

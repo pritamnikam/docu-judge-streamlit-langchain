@@ -71,19 +71,20 @@ class EvaluationService:
             )
         
         try:
-            # Update client with current settings if provided
-            if llm_settings:
-                self.llm_client = get_llm_client(
-                    provider=llm_settings.get('provider', settings.LLM_PROVIDER),
-                    model=llm_settings.get('model', getattr(settings, f"{settings.LLM_PROVIDER.upper()}_MODEL")),
-                    temperature=llm_settings.get('temperature', settings.TEMPERATURE),
-                    max_tokens=llm_settings.get('max_tokens', settings.MAX_TOKENS),
-                    top_p=llm_settings.get('top_p', settings.TOP_P),
-                    frequency_penalty=llm_settings.get('frequency_penalty', settings.FREQUENCY_PENALTY),
-                    presence_penalty=llm_settings.get('presence_penalty', settings.PRESENCE_PENALTY)
-                )
-            elif self.llm_client is None:
-                self._initialize_client()
+            # Get the model from llm_settings or fall back to settings
+            provider = llm_settings.get('provider', settings.LLM_PROVIDER)
+            model = llm_settings.get('model') or getattr(settings, f"{provider.upper()}_MODEL")
+            
+            # Update client with current settings
+            self.llm_client = get_llm_client(
+                provider=provider,
+                model=model,
+                temperature=llm_settings.get('temperature', settings.TEMPERATURE),
+                max_tokens=llm_settings.get('max_tokens', settings.MAX_TOKENS),
+                top_p=llm_settings.get('top_p', settings.TOP_P),
+                frequency_penalty=llm_settings.get('frequency_penalty', settings.FREQUENCY_PENALTY),
+                presence_penalty=llm_settings.get('presence_penalty', settings.PRESENCE_PENALTY)
+            )
             
             # Use provided mode or default from settings
             mode = evaluation_mode or settings.EVALUATION_MODE
@@ -163,11 +164,13 @@ class EvaluationService:
         You are an expert document evaluator. Please compare the following document 
         with the provided golden standard and provide a comprehensive evaluation.
         
-        Document to evaluate:
+        --- DOCUMENT TO EVALUATE ---
         {document}
+        ----------------------------
         
-        Golden Standard:
+        --- GOLDEN STANDARD CONTENT ---
         {golden_standard}
+        --------------------------------
         
         Please provide your evaluation in the following JSON format:
         {{
@@ -182,7 +185,11 @@ class EvaluationService:
         3. Clarity and coherence
         4. Any missing or incorrect information
         
-        Please be thorough in your analysis and provide actionable feedback.
+        Important notes:
+        - The content above is the actual text to be evaluated, not a file path
+        - Focus on comparing the content of both documents
+        - Be specific in your analysis and provide actionable feedback
+        - If the document is empty or cannot be evaluated, provide a clear explanation
         """
     
     def _parse_evaluation_response(self, response: str) -> EvaluationResult:
@@ -330,10 +337,15 @@ def get_evaluation_metrics() -> Dict[str, Any]:
     if not _evaluation_service or not _evaluation_service.llm_client:
         return {}
     
+    # Get the actual values from the LLM client
+    client = _evaluation_service.llm_client
     return {
-        "llm_provider": settings.LLM_PROVIDER,
-        "model": getattr(settings, f"{settings.LLM_PROVIDER.upper()}_MODEL"),
-        "evaluation_mode": settings.EVALUATION_MODE,
-        "temperature": settings.TEMPERATURE,
-        "max_tokens": settings.MAX_TOKENS
+        "llm_provider": getattr(client, 'provider', settings.LLM_PROVIDER),
+        "model": getattr(client, 'model', getattr(settings, f"{settings.LLM_PROVIDER.upper()}_MODEL")),
+        "evaluation_mode": getattr(_evaluation_service, 'evaluation_mode', settings.EVALUATION_MODE),
+        "temperature": getattr(client, 'temperature', settings.TEMPERATURE),
+        "max_tokens": getattr(client, 'max_tokens', settings.MAX_TOKENS),
+        "top_p": getattr(client, 'top_p', settings.TOP_P),
+        "frequency_penalty": getattr(client, 'frequency_penalty', settings.FREQUENCY_PENALTY),
+        "presence_penalty": getattr(client, 'presence_penalty', settings.PRESENCE_PENALTY)
     }
