@@ -1,30 +1,19 @@
-# LLM Judge - Document Evaluation Tool
+# LLM Judge Streamlit
 
-A Streamlit-based application for evaluating documents using various Large Language Models (LLMs) including OpenAI, Groq, and AWS Bedrock.
-
-![LLM Judge Screenshot](https://via.placeholder.com/800x500.png?text=LLM+Judge+Screenshot)
+A Streamlit-based application for evaluating and comparing outputs from different Large Language Models (LLMs). This tool allows you to upload documents, process them through various LLM providers, and evaluate the results against a golden standard or predefined criteria.
 
 ## Features
 
-- **Multiple LLM Providers**: Choose between OpenAI, Groq, or AWS Bedrock
-- **Evaluation Modes**:
-  - **Direct Evaluation**: Evaluate a document on its own merits
-  - **Comparison**: Compare a document against a golden standard
-- **Configurable Parameters**:
-  - Temperature
-  - Max tokens
-  - Top-p sampling
-  - Frequency penalty
-  - Presence penalty
-- **Detailed Results**:
-  - Verdict (Pass/Fail/Needs Improvement)
-  - Confidence score
-  - Detailed explanation
-  - Evaluation metrics
+- Support for multiple LLM providers (OpenAI, Groq, AWS Bedrock)
+- Document upload and processing (TXT, PDF, DOCX, MD)
+- Side-by-side comparison of LLM outputs
+- Configurable evaluation metrics
+- Simple and intuitive web interface
+- Docker support for easy deployment
 
 ## Prerequisites
 
-- Python 3.8+
+- Python 3.9+
 - pip (Python package manager)
 - API keys for the LLM providers you want to use
 
@@ -36,10 +25,10 @@ A Streamlit-based application for evaluating documents using various Large Langu
    cd llm-judge-streamlit
    ```
 
-2. Create a virtual environment (recommended):
+2. Create and activate a virtual environment:
    ```bash
    python -m venv venv
-   source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
 3. Install the required packages:
@@ -47,114 +36,122 @@ A Streamlit-based application for evaluating documents using various Large Langu
    pip install -r requirements.txt
    ```
 
-4. Create a `.env` file in the root directory with your API keys:
-   ```env
-   # Required for OpenAI
-   OPENAI_API_KEY=your_openai_api_key
-   
-   # Required for Groq
-   GROQ_API_KEY=your_groq_api_key
-   
-   # Required for AWS Bedrock
-   AWS_ACCESS_KEY_ID=your_aws_access_key_id
-   AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key
-   AWS_DEFAULT_REGION=your_aws_region
-   
-   # Optional: Debug mode (True/False)
-   DEBUG=False
-   LOG_LEVEL=INFO
+## Configuration
+
+1. Copy the example environment file and update it with your API keys:
+   ```bash
+   cp .env.example .env
    ```
+   Edit the `.env` file and add your API keys.
 
 ## Usage
 
-1. Start the Streamlit application:
+### Running Locally
+
+```bash
+streamlit run app/main.py
+```
+
+The application will be available at `http://localhost:8501`
+
+### Running with Docker
+
+1. Build the Docker image:
    ```bash
-   streamlit run app/main.py
+   docker-compose build
    ```
 
-2. Open your web browser and navigate to `http://localhost:8501`
+2. Start the container:
+   ```bash
+   docker-compose up -d
+   ```
 
-3. Configure the settings in the sidebar:
-   - Select your LLM provider and model
-   - Choose the evaluation mode
-   - Adjust advanced parameters if needed
-
-4. Upload your document (and golden standard if using comparison mode)
-
-5. Click the "Evaluate Document" button to start the evaluation
-
-6. View the results, including the verdict, confidence score, and detailed explanation
+The application will be available at `http://localhost:8501`
 
 ## Project Structure
 
 ```
 llm-judge-streamlit/
-├── app/
-│   ├── __init__.py
-│   ├── config.py          # Application configuration
-│   ├── main.py            # Main application entry point
-│   ├── services/          # Business logic
-│   │   ├── __init__.py
-│   │   ├── evaluation.py  # Evaluation service
-│   │   └── llm/           # LLM clients
+├── app/                    # Main application package
+│   ├── services/           # Service layer (LLM clients, evaluation logic)
+│   │   ├── __init__.py     # Package initialization
+│   │   ├── evaluation.py   # Document evaluation logic
+│   │   └── llm/           # LLM provider implementations
+│   │       ├── __init__.py     # Package initialization
+│   │       ├── base.py         # Base LLM client interface
+│   │       ├── openai_client.py  # OpenAI client implementation
+│   │       ├── groq_client.py   # Groq client implementation
+│   │       ├── bedrock_client.py # AWS Bedrock client implementation
+│   │       └── factory.py       # Factory for creating LLM clients
+│   │
+│   ├── ui/                 # UI components
+│   │   ├── __init__.py     # Package initialization
+│   │   └── components/     # Reusable UI components
 │   │       ├── __init__.py
-│   │       ├── base.py    # Base LLM client
-│   │       ├── openai_client.py
-│   │       ├── groq_client.py
-│   │       ├── bedrock_client.py
-│   │       └── factory.py # Client factory
-│   └── ui/                # User interface components
-│       ├── __init__.py
-│       └── components/
-│           ├── __init__.py
-│           ├── sidebar.py # Sidebar components
-│           └── results.py # Results display components
-├── tests/                 # Unit and integration tests
-├── .env.example          # Example environment variables
-├── .gitignore
-├── requirements.txt      # Python dependencies
-└── README.md            # This file
+│   │       ├── sidebar.py  # Sidebar UI components
+│   │       └── results.py  # Results display components
+│   │
+│   ├── __init__.py         # Package initialization
+│   ├── config.py           # Application configuration
+│   └── main.py             # Main application entry point
+│
+├── examples/               # Example documents for testing
+│   ├── document1.md        # Sample document 1
+│   ├── document2.md        # Sample document 2
+│   └── golden_standard.md  # Example golden standard for comparison
+│
+├── tests/                  # Test files
+│   ├── __init__.py         # Test package initialization
+│   └── test_llm_service.py # Tests for LLM service functionality
+│
+├── .env.example            # Example environment variables configuration
+├── .gitignore             # Git ignore rules
+├── docker-compose.yml     # Docker Compose configuration
+├── Dockerfile             # Docker configuration
+├── LICENSE               # Project license
+├── README.md             # Project documentation
+├── requirements.txt      # Production dependencies
+└── setup.py             # Package configuration and installation
 ```
 
-## Supported Models
+## Development
 
-### OpenAI
-- gpt-4-turbo-preview (default)
-- gpt-4
-- gpt-3.5-turbo
+### Setting up for Development
 
-### Groq
-- mixtral-8x7b-32768 (default)
-- llama2-70b-4096
+1. Install development dependencies:
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
 
-### AWS Bedrock
-- anthropic.claude-v2 (default)
-- anthropic.claude-instant-v1
-- amazon.titan-text-express-v1
+2. Install pre-commit hooks:
+   ```bash
+   pre-commit install
+   ```
 
-## Configuration
+### Running Tests
 
-You can customize the application by modifying the following environment variables in your `.env` file:
+```bash
+pytest
+```
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `OPENAI_API_KEY` | Your OpenAI API key | - |
-| `GROQ_API_KEY` | Your Groq API key | - |
-| `AWS_ACCESS_KEY_ID` | Your AWS access key ID | - |
-| `AWS_SECRET_ACCESS_KEY` | Your AWS secret access key | - |
-| `AWS_DEFAULT_REGION` | AWS region for Bedrock | us-east-1 |
-| `DEBUG` | Enable debug mode | False |
-| `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL) | INFO |
+### Code Style
+
+This project uses:
+- Black for code formatting
+- isort for import sorting
+- flake8 for linting
+
+Run the following commands to ensure code quality:
+
+```bash
+black .
+isort .
+flake8
+```
 
 ## Contributing
 
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a new branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) for details on how to contribute to this project.
 
 ## License
 
@@ -162,10 +159,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Acknowledgments
 
-- [Streamlit](https://streamlit.io/) for the awesome web framework
-- [OpenAI](https://openai.com/), [Groq](https://groq.com/), and [AWS Bedrock](https://aws.amazon.com/bedrock/) for their LLM services
-- [Pydantic](https://pydantic-docs.helpmanual.io/) for data validation and settings management
-
-## Support
-
-For support, please open an issue in the GitHub repository or contact the maintainers.
+- Built with [Streamlit](https://streamlit.io/)
+- Uses multiple LLM providers including OpenAI, Groq, and AWS Bedrock
